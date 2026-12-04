@@ -21,12 +21,13 @@ const typeConfig = {
     supermarket:      { label: 'Supermercado',  color: 'bg-blue-100 text-blue-700' },
     transfer_in:      { label: 'Transferencia', color: 'bg-indigo-100 text-indigo-700' },
     transfer_out:     { label: 'Transferencia', color: 'bg-indigo-100 text-indigo-700' },
+    credit_card_payment: { label: 'Tarjeta',    color: 'bg-violet-100 text-violet-700' },
 };
 
 const filtered = computed(() => {
     if (typeFilter.value === 'all') return props.movements;
     if (typeFilter.value === 'income') return props.movements.filter(m => m.type === 'income');
-    if (typeFilter.value === 'expense') return props.movements.filter(m => ['variable_expense','fixed_expense','supermarket'].includes(m.type));
+    if (typeFilter.value === 'expense') return props.movements.filter(m => ['variable_expense','fixed_expense','supermarket','credit_card_payment'].includes(m.type));
     if (typeFilter.value === 'unnecessary') return props.movements.filter(m => m.necessary === false);
     if (typeFilter.value === 'transfer') return props.movements.filter(m => m.type.startsWith('transfer'));
     return props.movements;
@@ -126,6 +127,7 @@ const destroyTransfer = (m) => {
                         <div :class="m.direction === '+' ? 'bg-emerald-100' : 'bg-rose-100'" class="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0">
                             <svg v-if="m.type === 'income'" class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
                             <svg v-else-if="m.type === 'supermarket'" class="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z" /></svg>
+                            <svg v-else-if="m.type === 'credit_card_payment'" class="w-5 h-5 text-violet-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h.01M11 15h2m-9 4h16a2 2 0 002-2V7a2 2 0 00-2-2H4a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
                             <svg v-else-if="m.type.startsWith('transfer')" class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>
                             <svg v-else class="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" /></svg>
                         </div>
