@@ -7,6 +7,7 @@ use App\Models\Family;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Resolves who the MCP server is acting as.
@@ -38,8 +39,15 @@ class Context
             : null;
 
         if (! $user) {
-            $user = User::where('is_approved', true)->orderBy('id')->first()
-                ?? User::orderBy('id')->first();
+            // `is_approved` only exists where that migration ran, so it is used
+            // as a hint when present instead of being assumed.
+            $query = User::orderBy('id');
+
+            if (Schema::hasColumn('users', 'is_approved')) {
+                $query = User::where('is_approved', true)->orderBy('id');
+            }
+
+            $user = $query->first() ?? User::orderBy('id')->first();
         }
 
         if (! $user) {
