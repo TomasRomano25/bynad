@@ -10,6 +10,7 @@ use App\Models\FixedExpense;
 use App\Models\Income;
 use App\Models\Setting;
 use App\Models\VariableExpense;
+use App\Services\FinanceService;
 use App\Models\SupermarketPurchase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,20 +18,15 @@ use Inertia\Inertia;
 
 class DashboardController extends Controller
 {
-    private function ccTotalArs(array $userIds, int $month, int $year, float $usdRate): float
+    /**
+     * Credit card weight on a month: the instalments that fall due in it.
+     *
+     * Filtering by purchase month instead would drop instalments 2..N of every
+     * purchase in cuotas, so most of the card debt never showed up in any month.
+     */
+    private function ccTotalArs(array $userIds, int $month, int $year): float
     {
-        $expenses = DB::table('credit_card_expenses')
-            ->whereIn('user_id', $userIds)
-            ->whereMonth('purchase_date', $month)
-            ->whereYear('purchase_date', $year)
-            ->select('installment_amount', 'currency')
-            ->get();
-
-        return round($expenses->sum(function ($e) use ($usdRate) {
-            return ($e->currency ?? 'ARS') === 'USD'
-                ? $e->installment_amount * $usdRate
-                : $e->installment_amount;
-        }), 2);
+        return app(FinanceService::class)->cardInstallmentsArs($userIds, $month, $year);
     }
 
     public function index(Request $request)
@@ -51,14 +47,9 @@ class DashboardController extends Controller
             ->whereMonth('date', $month)->whereYear('date', $year)->get();
         $totalIncomes = $incomeRows->sum(fn($i) => ($i->currency ?? 'ARS') === 'USD' ? $i->amount * $usdRate : $i->amount);
 
-        // Gastos fijos pagados
-        $totalFixedExpenses = DB::table('fixed_expenses')
-            ->join('fixed_expense_payments', 'fixed_expenses.id', '=', 'fixed_expense_payments.fixed_expense_id')
-            ->whereIn('fixed_expenses.user_id', $userIds)
-            ->where('fixed_expense_payments.month', $month)
-            ->where('fixed_expense_payments.year', $year)
-            ->where('fixed_expense_payments.paid', true)
-            ->sum('fixed_expense_payments.amount_paid');
+        // Gastos fijos pagados (convertidos a ARS segun la moneda de cada gasto)
+        $finance = app(FinanceService::class);
+        $totalFixedExpenses = $finance->fixedPaidArs($userIds, (int) $month, (int) $year);
 
         // Gastos variables (ARS, convertidos desde USD si aplica)
         $variableRows = VariableExpense::whereIn('user_id', $userIds)
@@ -71,7 +62,7 @@ class DashboardController extends Controller
             ->sum('total');
 
         // Tarjetas (convertido todo a ARS)
-        $totalCreditCard = $this->ccTotalArs($userIds, $month, $year, $usdRate);
+        $totalCreditCard = $this->ccTotalArs($userIds, (int) $month, (int) $year);
 
         $totalExpenses = $totalFixedExpenses + $totalVariableExpenses + $totalSupermarket + $totalCreditCard;
         $balance = $totalIncomes - $totalExpenses;
@@ -120,13 +111,9 @@ class DashboardController extends Controller
             $inc = $incRows->sum(fn($r) => ($r->currency ?? 'ARS') === 'USD' ? $r->amount * $usdRate : $r->amount);
             $varRows = VariableExpense::whereIn('user_id', $userIds)->whereMonth('date', $m)->whereYear('date', $y)->get();
             $var = $varRows->sum(fn($r) => ($r->currency ?? 'ARS') === 'USD' ? $r->amount * $usdRate : $r->amount);
-            $fix  = DB::table('fixed_expenses')
-                ->join('fixed_expense_payments', 'fixed_expenses.id', '=', 'fixed_expense_payments.fixed_expense_id')
-                ->whereIn('fixed_expenses.user_id', $userIds)
-                ->where('fixed_expense_payments.month', $m)->where('fixed_expense_payments.year', $y)
-                ->where('fixed_expense_payments.paid', true)->sum('fixed_expense_payments.amount_paid');
+            $fix  = $finance->fixedPaidArs($userIds, $m, $y);
             $super = SupermarketPurchase::whereIn('user_id', $userIds)->whereMonth('date', $m)->whereYear('date', $y)->sum('total');
-            $cc   = $this->ccTotalArs($userIds, $m, $y, $usdRate);
+            $cc   = $this->ccTotalArs($userIds, $m, $y);
 
             $monthlyEvolution[] = [
                 'month'    => $d->translatedFormat('M Y'),
@@ -141,19 +128,15 @@ class DashboardController extends Controller
         foreach ($familyUsers as $fu) {
             $fuVarRows = VariableExpense::where('user_id', $fu->id)->whereMonth('date', $month)->whereYear('date', $year)->get();
             $var = $fuVarRows->sum(fn($e) => ($e->currency ?? 'ARS') === 'USD' ? $e->amount * $usdRate : $e->amount);
-            $fix   = DB::table('fixed_expenses')
-                ->join('fixed_expense_payments', 'fixed_expenses.id', '=', 'fixed_expense_payments.fixed_expense_id')
-                ->where('fixed_expenses.user_id', $fu->id)
-                ->where('fixed_expense_payments.month', $month)->where('fixed_expense_payments.year', $year)
-                ->where('fixed_expense_payments.paid', true)->sum('fixed_expense_payments.amount_paid');
+            $fix   = $finance->fixedPaidArs([$fu->id], (int) $month, (int) $year);
             $super = SupermarketPurchase::where('user_id', $fu->id)->whereMonth('date', $month)->whereYear('date', $year)->sum('total');
-            $cc    = $this->ccTotalArs([$fu->id], $month, $year, $usdRate);
+            $cc    = $this->ccTotalArs([$fu->id], (int) $month, (int) $year);
             $expensesByUser[] = ['name' => $fu->name, 'total' => round($var + $fix + $super + $cc, 2)];
         }
 
         // Presupuestos
-        $budgets = Budget::whereIn('user_id', $familyUserIds)->get()->map(function ($b) use ($month, $year) {
-            $spent = $b->variableExpenses()->whereMonth('date', $month)->whereYear('date', $year)->sum('amount');
+        $budgets = Budget::whereIn('user_id', $familyUserIds)->get()->map(function ($b) use ($month, $year, $finance) {
+            $spent = $finance->budgetSpentArs($b, (int) $month, (int) $year);
             return [
                 'id' => $b->id, 'name' => $b->name, 'amount' => $b->amount,
                 'spent' => round($spent, 2),

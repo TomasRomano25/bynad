@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
+    // La landing lista los posts publicados, asi que necesita el esquema migrado.
+    use RefreshDatabase;
+
     /**
      * A basic test example.
      */

@@ -7,6 +7,7 @@ use App\Models\CreditCard;
 use App\Models\CreditCardExpense;
 use App\Models\CreditCardPayment;
 use App\Models\Setting;
+use App\Services\FinanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -27,14 +28,12 @@ class CreditCardController extends Controller
             ->with(['user', 'expenses', 'account', 'payments' => fn($q) => $q->where('month', $month)->where('year', $year)])
             ->orderBy('created_at', 'desc')
             ->get()
-            ->map(function ($card) use ($usdRate) {
-                // used_amount siempre en ARS para comparar con el límite
-                $card->used_amount = $card->expenses->sum(function ($e) use ($usdRate) {
-                    return ($e->currency ?? 'ARS') === 'USD'
-                        ? $e->installment_amount * $usdRate
-                        : $e->installment_amount;
-                });
-                $card->available  = $card->limit_amount - $card->used_amount;
+            ->map(function ($card) use ($month, $year) {
+                // Cuotas que pesan en el mes elegido, en ARS para comparar con el
+                // limite. Las compras con cuotas ya terminadas dejan de contar.
+                $card->used_amount = app(FinanceService::class)
+                    ->cardUsedArs($card, (int) $month, (int) $year);
+                $card->available  = round((float) $card->limit_amount - $card->used_amount, 2);
                 $card->is_paid    = $card->payments->isNotEmpty();
                 $card->payment    = $card->payments->first();
                 return $card;
@@ -83,11 +82,7 @@ class CreditCardController extends Controller
             ]);
         });
 
-        $usedAmount = $creditCard->expenses->sum(function ($e) use ($usdRate) {
-            return ($e->currency ?? 'ARS') === 'USD'
-                ? $e->installment_amount * $usdRate
-                : $e->installment_amount;
-        });
+        $usedAmount = app(FinanceService::class)->cardUsedArs($creditCard);
 
         return Inertia::render('CreditCards/Show', [
             'card'       => array_merge($creditCard->toArray(), [
@@ -250,9 +245,9 @@ class CreditCardController extends Controller
 
         try {
             DB::transaction(function () use ($validated, $creditCard) {
-                $usdRate = Setting::getUsdRate();
+                $finance = app(FinanceService::class);
 
-                // Check if already paid this month
+                // Toggle: if the statement for that month was already paid, undo it.
                 $existing = CreditCardPayment::where([
                     'credit_card_id' => $creditCard->id,
                     'month'          => $validated['month'],
@@ -260,46 +255,18 @@ class CreditCardController extends Controller
                 ])->first();
 
                 if ($existing) {
-                    // Undo payment: restore account balance
-                    $account = Account::findOrFail($existing->account_id);
-                    $restore = $account->currency === 'USD'
-                        ? round($existing->amount / $usdRate, 2)
-                        : $existing->amount;
-                    $account->balance += $restore;
-                    $account->balance_usd = $account->currency === 'USD'
-                        ? round($account->balance, 2)
-                        : round($account->balance / $usdRate, 2);
-                    $account->save();
-                    $existing->delete();
+                    $finance->reverseCreditCardPayment($existing);
+
                     return;
                 }
 
-                // Calculate total for the month (sum of installment amounts in ARS)
-                $total = $creditCard->expenses->sum(function ($e) use ($usdRate) {
-                    return ($e->currency ?? 'ARS') === 'USD'
-                        ? $e->installment_amount * $usdRate
-                        : $e->installment_amount;
-                });
-
-                $account = Account::findOrFail($validated['account_id']);
-                $deduct  = $account->currency === 'USD'
-                    ? round($total / $usdRate, 2)
-                    : $total;
-
-                $account->balance -= $deduct;
-                $account->balance_usd = $account->currency === 'USD'
-                    ? round($account->balance, 2)
-                    : round($account->balance / $usdRate, 2);
-                $account->save();
-
-                CreditCardPayment::create([
-                    'credit_card_id' => $creditCard->id,
-                    'account_id'     => $validated['account_id'],
-                    'month'          => $validated['month'],
-                    'year'           => $validated['year'],
-                    'amount'         => round($total, 2),
-                    'currency'       => 'ARS',
-                ]);
+                // Only the instalments that fall due in the month being paid.
+                $finance->payCreditCardStatement(
+                    $creditCard,
+                    Account::findOrFail($validated['account_id']),
+                    (int) $validated['month'],
+                    (int) $validated['year']
+                );
             });
 
             return redirect()->back()->with('success', 'Resumen pagado correctamente.');

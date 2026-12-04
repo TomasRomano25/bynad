@@ -40,13 +40,18 @@ class CreditCard extends Model
         return $this->hasMany(CreditCardPayment::class);
     }
 
+    /**
+     * Instalments weighing on the current month, in ARS so it can be compared
+     * with the limit. Purchases whose instalments already finished no longer
+     * count, and USD purchases are converted instead of summed raw.
+     */
     public function getUsedAmountAttribute(): float
     {
-        return $this->expenses()->sum('installment_amount');
+        return app(\App\Services\FinanceService::class)->cardUsedArs($this);
     }
 
     public function getAvailableAttribute(): float
     {
-        return $this->limit_amount - $this->used_amount;
+        return round((float) $this->limit_amount - $this->used_amount, 2);
     }
 }

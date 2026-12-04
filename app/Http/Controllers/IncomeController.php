@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Income;
 use App\Models\IncomeJob;
 use App\Models\Setting;
+use App\Services\FinanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -122,7 +123,7 @@ class IncomeController extends Controller
 
             // Add to linked account
             if ($income->account_id) {
-                $this->adjustAccount($income->account_id, $validated['amount'], $validated['currency'], '+', $usdRate);
+                app(FinanceService::class)->adjustAccount($income->account_id, $validated['amount'], $validated['currency'], '+');
             }
 
             return redirect()->back()->with('success', 'El ingreso "' . $validated['description'] . '" fue registrado.');
@@ -158,14 +159,14 @@ class IncomeController extends Controller
 
             // Reverse old account effect
             if ($income->account_id) {
-                $this->adjustAccount($income->account_id, $income->amount, $income->currency ?? 'ARS', '-', $usdRate);
+                app(FinanceService::class)->adjustAccount($income->account_id, $income->amount, $income->currency ?? 'ARS', '-');
             }
 
             $income->update($validated);
 
             // Apply new account effect
             if ($income->account_id) {
-                $this->adjustAccount($income->account_id, $validated['amount'], $validated['currency'], '+', $usdRate);
+                app(FinanceService::class)->adjustAccount($income->account_id, $validated['amount'], $validated['currency'], '+');
             }
 
             return redirect()->back()->with('success', 'El ingreso "' . $validated['description'] . '" fue actualizado.');
@@ -182,7 +183,7 @@ class IncomeController extends Controller
 
             // Reverse account effect
             if ($income->account_id) {
-                $this->adjustAccount($income->account_id, $income->amount, $income->currency ?? 'ARS', '-', Setting::getUsdRate());
+                app(FinanceService::class)->adjustAccount($income->account_id, $income->amount, $income->currency ?? 'ARS', '-');
             }
 
             $income->delete();
@@ -192,24 +193,4 @@ class IncomeController extends Controller
         }
     }
 
-    private function adjustAccount(int $accountId, float $amount, string $currency, string $direction, float $usdRate): void
-    {
-        $account = Account::find($accountId);
-        if (!$account) return;
-
-        // Convert amount to account's native currency
-        if ($account->currency === 'USD' && $currency === 'ARS') {
-            $delta = round($amount / $usdRate, 2);
-        } elseif ($account->currency === 'ARS' && $currency === 'USD') {
-            $delta = round($amount * $usdRate, 2);
-        } else {
-            $delta = $amount; // same currency
-        }
-
-        $account->balance = $direction === '+' ? $account->balance + $delta : $account->balance - $delta;
-        $account->balance_usd = $account->currency === 'USD'
-            ? round($account->balance, 2)
-            : round($account->balance / $usdRate, 2);
-        $account->save();
-    }
 }

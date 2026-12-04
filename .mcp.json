@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "bynad-finance": {
+      "command": "php",
+      "args": [
+        "-dxdebug.mode=off",
+        "/home/karen/projects/untitled2/artisan",
+        "mcp:serve"
+      ]
+    }
+  }
+}

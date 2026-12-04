@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\Account;
 use App\Models\AccountRetention;
 use App\Models\AccountTransfer;
+use App\Models\CreditCardPayment;
 use App\Models\FixedExpense;
 use App\Models\Income;
 use App\Models\Setting;
 use App\Models\SupermarketPurchase;
 use App\Models\VariableExpense;
+use App\Services\FinanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -110,7 +112,7 @@ class AccountController extends Controller
                 $amountArs = ($p->currency ?? 'ARS') === 'USD' ? $p->amount_paid * $usdRate : $p->amount_paid;
                 $movements->push([
                     'id'          => 'fixed-' . $p->id,
-                    'date'        => \Carbon\Carbon::create($p->year, $p->month, 1)->toDateString(),
+                    'date'        => $p->paid_date ?: \Carbon\Carbon::create($p->year, $p->month, 1)->toDateString(),
                     'description' => $p->expense_name,
                     'type'        => 'fixed_expense',
                     'label'       => 'Gasto Fijo',
@@ -146,7 +148,9 @@ class AccountController extends Controller
         // Transfers out
         AccountTransfer::where('from_account_id', $account->id)->with('toAccount')->get()
             ->each(function ($t) use (&$movements, $account) {
-                $total = (float) $t->amount + (float) $t->commission;
+                // Only `amount` is deducted from the source: the commission is
+                // taken out of it, not charged on top.
+                $total = (float) $t->amount;
                 $movements->push([
                     'id'                  => 'transfer-out-' . $t->id,
                     'transfer_id'         => $t->id,
@@ -186,6 +190,32 @@ class AccountController extends Controller
                     'direction'   => '+',
                     'person'      => null,
                     'category'    => null,
+                    'necessary'   => null,
+                ]);
+            });
+
+        // Credit card statements paid from this account also take money out of it.
+        CreditCardPayment::where('account_id', $account->id)->with('creditCard')->get()
+            ->each(function ($p) use (&$movements, $account, $usdRate) {
+                $amountOwn = $account->currency === 'USD'
+                    ? round((float) $p->amount / $usdRate, 2)
+                    : (float) $p->amount;
+
+                $movements->push([
+                    'id'          => 'cc-payment-' . $p->id,
+                    'date'        => $p->paid_at
+                        ? $p->paid_at->toDateString()
+                        : \Carbon\Carbon::create($p->year, $p->month, 1)->toDateString(),
+                    'description' => 'Pago resumen ' . ($p->creditCard?->name ?? 'tarjeta')
+                        . sprintf(' (%02d/%04d)', $p->month, $p->year),
+                    'type'        => 'credit_card_payment',
+                    'label'       => 'Tarjeta',
+                    'amount'      => $amountOwn,
+                    'amount_ars'  => round((float) $p->amount, 2),
+                    'currency'    => $account->currency,
+                    'direction'   => '-',
+                    'person'      => null,
+                    'category'    => 'Tarjeta de credito',
                     'necessary'   => null,
                 ]);
             });
@@ -283,6 +313,9 @@ class AccountController extends Controller
                 ? $validated['balance']
                 : round($validated['balance'] / $usdRate, 2);
 
+            // What the account starts with, so the balance can be rebuilt later.
+            $validated['opening_balance'] = $validated['balance'];
+
             Account::create($validated);
 
             return redirect()->back()->with('success', 'La cuenta "' . $validated['name'] . '" fue creada correctamente.');
@@ -322,6 +355,10 @@ class AccountController extends Controller
                 $account->balance_usd = $account->currency === 'USD'
                     ? round($balance, 2)
                     : round($balance / $usdRate, 2);
+
+                // Re-anchor the opening balance so a manual adjustment survives
+                // a later rebuild instead of being undone by it.
+                $account->anchorOpeningBalance();
             }
 
             $account->save();
@@ -353,38 +390,24 @@ class AccountController extends Controller
 
         try {
             DB::transaction(function () use ($validated, $transfer) {
-                $usdRate    = Setting::getUsdRate();
-                $from       = Account::findOrFail($transfer->from_account_id);
-                $to         = Account::findOrFail($transfer->to_account_id);
+                $finance = app(FinanceService::class);
 
-                // Reverse old transfer (source only lost amount, not commission)
-                $from->balance += $transfer->amount;
-                $from->balance_usd = $from->currency === 'USD' ? round($from->balance, 2) : round($from->balance / $usdRate, 2);
-                $from->save();
+                $finance->reverseTransfer($transfer);
 
-                $to->balance -= $transfer->amount_received;
-                $to->balance_usd = $to->currency === 'USD' ? round($to->balance, 2) : round($to->balance / $usdRate, 2);
-                $to->save();
+                $from = Account::findOrFail($transfer->from_account_id);
+                $to   = Account::findOrFail($transfer->to_account_id);
 
-                // Apply new transfer
                 $amount     = (float) $validated['amount'];
                 $commission = (float) ($validated['commission'] ?? 0);
 
                 $from->balance -= $amount;
-                $from->balance_usd = $from->currency === 'USD' ? round($from->balance, 2) : round($from->balance / $usdRate, 2);
+                $finance->syncUsd($from);
                 $from->save();
 
-                $net = $amount - $commission;
-                if ($from->currency === $to->currency) {
-                    $received = round($net, 2);
-                } elseif ($from->currency === 'USD') {
-                    $received = round($net * $usdRate, 2);
-                } else {
-                    $received = round($net / $usdRate, 2);
-                }
+                $received = $finance->convert($amount - $commission, $from, $to);
 
                 $to->balance += $received;
-                $to->balance_usd = $to->currency === 'USD' ? round($to->balance, 2) : round($to->balance / $usdRate, 2);
+                $finance->syncUsd($to);
                 $to->save();
 
                 $transfer->update([
@@ -405,19 +428,7 @@ class AccountController extends Controller
     {
         try {
             DB::transaction(function () use ($transfer) {
-                $usdRate = Setting::getUsdRate();
-                $from    = Account::findOrFail($transfer->from_account_id);
-                $to      = Account::findOrFail($transfer->to_account_id);
-
-                // Reverse: restore from (only amount was deducted), deduct to
-                $from->balance += $transfer->amount;
-                $from->balance_usd = $from->currency === 'USD' ? round($from->balance, 2) : round($from->balance / $usdRate, 2);
-                $from->save();
-
-                $to->balance -= $transfer->amount_received;
-                $to->balance_usd = $to->currency === 'USD' ? round($to->balance, 2) : round($to->balance / $usdRate, 2);
-                $to->save();
-
+                app(FinanceService::class)->reverseTransfer($transfer);
                 $transfer->delete();
             });
 
@@ -444,45 +455,13 @@ class AccountController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($validated) {
-                $usdRate    = Setting::getUsdRate();
-                $from       = Account::findOrFail($validated['from_account_id']);
-                $to         = Account::findOrFail($validated['to_account_id']);
-                $amount     = (float) $validated['amount'];
-                $commission = (float) ($validated['commission'] ?? 0);
-
-                // Deduct only the amount from source (commission is kept by intermediary)
-                $from->balance -= $amount;
-                $from->balance_usd = $from->currency === 'USD'
-                    ? round($from->balance, 2)
-                    : round($from->balance / $usdRate, 2);
-                $from->save();
-
-                // Convert amount to destination currency, then subtract commission
-                $net = $amount - $commission;
-                if ($from->currency === $to->currency) {
-                    $received = round($net, 2);
-                } elseif ($from->currency === 'USD') {
-                    $received = round($net * $usdRate, 2);
-                } else {
-                    $received = round($net / $usdRate, 2);
-                }
-
-                $to->balance += $received;
-                $to->balance_usd = $to->currency === 'USD'
-                    ? round($to->balance, 2)
-                    : round($to->balance / $usdRate, 2);
-                $to->save();
-
-                AccountTransfer::create([
-                    'from_account_id' => $from->id,
-                    'to_account_id'   => $to->id,
-                    'amount'          => $amount,
-                    'amount_received' => $received,
-                    'commission'      => $commission,
-                    'notes'           => $validated['notes'] ?? null,
-                ]);
-            });
+            app(FinanceService::class)->transfer(
+                Account::findOrFail($validated['from_account_id']),
+                Account::findOrFail($validated['to_account_id']),
+                (float) $validated['amount'],
+                (float) ($validated['commission'] ?? 0),
+                $validated['notes'] ?? null
+            );
 
             return redirect()->back()->with('success', 'Transferencia realizada correctamente.');
         } catch (\Exception $e) {

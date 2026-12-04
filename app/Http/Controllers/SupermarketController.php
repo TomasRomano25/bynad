@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\SupermarketProduct;
 use App\Models\SupermarketPurchase;
 use App\Models\SupermarketPurchaseItem;
+use App\Services\FinanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -103,6 +104,10 @@ class SupermarketController extends Controller
                     'total_usd' => round($total / $usdRate, 2),
                 ]);
 
+                // A purchase charged to an account has to come out of its balance,
+                // the same way a variable expense does.
+                app(FinanceService::class)->adjustAccount($purchase->account_id, $total, 'ARS', '-');
+
                 return $purchase;
             });
 
@@ -116,7 +121,18 @@ class SupermarketController extends Controller
     public function destroyPurchase(SupermarketPurchase $purchase)
     {
         try {
-            $purchase->delete();
+            DB::transaction(function () use ($purchase) {
+                // Give the money back to the account the purchase came out of.
+                app(FinanceService::class)->adjustAccount(
+                    $purchase->account_id,
+                    (float) $purchase->total,
+                    'ARS',
+                    '+'
+                );
+
+                $purchase->delete();
+            });
+
             return redirect()->back()->with('success', 'La compra fue eliminada.');
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'No se pudo eliminar la compra. Intenta nuevamente.');

@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Setting;
 use App\Models\VariableExpense;
+use App\Services\FinanceService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -41,8 +42,10 @@ class VariableExpenseController extends Controller
         $expenses = $query->orderBy('date', 'desc')->get();
 
         $accounts = Account::whereIn('user_id', $familyUserIds)->get();
-        $budgets = Budget::whereIn('user_id', $familyUserIds)->get()->map(function ($b) use ($month, $year) {
-            $spent = $b->variableExpenses()->whereMonth('date', $month)->whereYear('date', $year)->sum('amount');
+        $finance = app(FinanceService::class);
+        $budgets = Budget::whereIn('user_id', $familyUserIds)->get()->map(function ($b) use ($month, $year, $finance) {
+            // Budgets are kept in ARS, expenses can be in USD.
+            $spent = $finance->budgetSpentArs($b, (int) $month, (int) $year);
             $b->spent = round($spent, 2);
             $b->remaining = round($b->amount - $spent, 2);
             $b->percentage = $b->amount > 0 ? round(($spent / $b->amount) * 100, 1) : 0;
@@ -108,7 +111,7 @@ class VariableExpenseController extends Controller
 
             // Deduct from linked account
             if ($expense->account_id) {
-                $this->adjustAccount($expense->account_id, $validated['amount'], $validated['currency'], '-', $usdRate);
+                app(FinanceService::class)->adjustAccount($expense->account_id, $validated['amount'], $validated['currency'], '-');
             }
 
             return redirect()->back()->with('success', 'El gasto "' . $validated['description'] . '" fue registrado.');
@@ -144,14 +147,14 @@ class VariableExpenseController extends Controller
 
             // Reverse old account effect
             if ($variableExpense->account_id) {
-                $this->adjustAccount($variableExpense->account_id, $variableExpense->amount, $variableExpense->currency ?? 'ARS', '+', $usdRate);
+                app(FinanceService::class)->adjustAccount($variableExpense->account_id, $variableExpense->amount, $variableExpense->currency ?? 'ARS', '+');
             }
 
             $variableExpense->update($validated);
 
             // Apply new account effect
             if ($variableExpense->account_id) {
-                $this->adjustAccount($variableExpense->account_id, $validated['amount'], $validated['currency'], '-', $usdRate);
+                app(FinanceService::class)->adjustAccount($variableExpense->account_id, $validated['amount'], $validated['currency'], '-');
             }
 
             return redirect()->back()->with('success', 'El gasto "' . $validated['description'] . '" fue actualizado.');
@@ -167,7 +170,7 @@ class VariableExpenseController extends Controller
 
             // Restore account balance
             if ($variableExpense->account_id) {
-                $this->adjustAccount($variableExpense->account_id, $variableExpense->amount, $variableExpense->currency ?? 'ARS', '+', Setting::getUsdRate());
+                app(FinanceService::class)->adjustAccount($variableExpense->account_id, $variableExpense->amount, $variableExpense->currency ?? 'ARS', '+');
             }
 
             $variableExpense->delete();
@@ -177,23 +180,4 @@ class VariableExpenseController extends Controller
         }
     }
 
-    private function adjustAccount(int $accountId, float $amount, string $currency, string $direction, float $usdRate): void
-    {
-        $account = Account::find($accountId);
-        if (!$account) return;
-
-        if ($account->currency === 'USD' && $currency === 'ARS') {
-            $delta = round($amount / $usdRate, 2);
-        } elseif ($account->currency === 'ARS' && $currency === 'USD') {
-            $delta = round($amount * $usdRate, 2);
-        } else {
-            $delta = $amount;
-        }
-
-        $account->balance = $direction === '+' ? $account->balance + $delta : $account->balance - $delta;
-        $account->balance_usd = $account->currency === 'USD'
-            ? round($account->balance, 2)
-            : round($account->balance / $usdRate, 2);
-        $account->save();
-    }
 }

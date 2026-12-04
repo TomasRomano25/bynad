@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CreditCardExpense extends Model
 {
     protected $fillable = [
-        'credit_card_id', 'user_id', 'description', 'amount', 'amount_usd',
+        'credit_card_id', 'user_id', 'description', 'amount', 'currency', 'amount_usd',
         'total_installments', 'current_installment', 'installment_amount',
         'purchase_date', 'category',
     ];

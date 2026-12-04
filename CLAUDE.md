@@ -65,3 +65,28 @@ php artisan config:clear    # Limpiar cache de config
 - Al registrarse se crea una familia automaticamente
 - Para que la pareja se una, usa el "codigo de familia" (ID de la familia) al registrarse
 - Todos los datos se filtran por familia
+
+## Aritmetica de plata (importante)
+Toda la matematica de dinero vive en `app/Services/FinanceService.php` y la usan
+tanto los controllers de Inertia como el servidor MCP. No duplicar estas cuentas
+en un controller: si hace falta una conversion o un ajuste de saldo, agregarla
+al servicio.
+
+Reglas que hay que respetar:
+- Los montos se guardan en la moneda de su columna `currency`. **Nunca** sumar
+  montos de distintas filas sin convertir (`$finance->arsOf($monto, $moneda)`).
+- `saldo = opening_balance + movimientos`. Un ajuste manual de saldo tiene que
+  reanclar el saldo inicial con `$account->anchorOpeningBalance()`.
+- Las cuotas de tarjeta pesan en cada mes que vencen, no en el mes de la compra
+  (`$finance->installmentFallsIn()`).
+- Al revertir un pago hay que devolver lo que efectivamente se desconto
+  (`amount_paid`), no el importe actual del gasto.
+- Si se agrega una columna a una tabla, agregarla al `$fillable` del modelo.
+  Faltaba `currency` en `CreditCardExpense` y todos los consumos en dolares se
+  guardaron como pesos.
+
+Los numeros estan cubiertos por `tests/Feature/MoneyMathTest.php`. Correr
+`php artisan test` antes de dar por terminado un cambio que toque plata.
+
+## Servidor MCP
+`php artisan mcp:serve` expone la app como herramientas MCP (ver `MCP.md`).

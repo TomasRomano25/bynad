@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\FixedExpense;
 use App\Models\FixedExpensePayment;
 use App\Models\Setting;
+use App\Services\FinanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -141,11 +142,15 @@ class FixedExpenseController extends Controller
                 $wasPaid           = (bool) $payment->paid;
                 $previousAccountId = $payment->account_id;
 
-                // Reverse the previous deduction if it was already paid. We use the
-                // current expense amount/currency (not the stored amount_paid) so that
-                // legacy/corrupt payment rows can't restore a bogus figure.
+                // Reverse exactly what was deducted when the payment was recorded.
+                // Using the expense's current amount instead would leave a
+                // difference in the balance whenever the amount changed in between.
                 if ($wasPaid && $previousAccountId) {
-                    $this->adjustAccountBalance($previousAccountId, (float) $fixedExpense->amount, $currency, '+', $usdRate);
+                    $deducted = $payment->amount_paid !== null
+                        ? (float) $payment->amount_paid
+                        : (float) $fixedExpense->amount;
+
+                    app(FinanceService::class)->adjustAccount($previousAccountId, $deducted, $currency, '+');
                 }
 
                 $nowPaid = ! $wasPaid;
@@ -163,7 +168,7 @@ class FixedExpenseController extends Controller
                     $payment->account_id      = $accountId;
 
                     if ($accountId) {
-                        $this->adjustAccountBalance($accountId, $amount, $currency, '-', $usdRate);
+                        app(FinanceService::class)->adjustAccount($accountId, $amount, $currency, '-');
                     }
                 } else {
                     $payment->paid            = false;
@@ -182,33 +187,4 @@ class FixedExpenseController extends Controller
         }
     }
 
-    /**
-     * Apply a balance change to an account, converting between the expense
-     * currency and the account currency when they differ.
-     */
-    private function adjustAccountBalance(int $accountId, float $amount, string $currency, string $direction, float $usdRate): void
-    {
-        $account = Account::find($accountId);
-        if (! $account) {
-            return;
-        }
-
-        if ($account->currency === 'USD' && $currency === 'ARS') {
-            $delta = round($amount / $usdRate, 2);
-        } elseif ($account->currency === 'ARS' && $currency === 'USD') {
-            $delta = round($amount * $usdRate, 2);
-        } else {
-            $delta = $amount;
-        }
-
-        $account->balance = $direction === '+'
-            ? $account->balance + $delta
-            : $account->balance - $delta;
-
-        $account->balance_usd = $account->currency === 'USD'
-            ? round($account->balance, 2)
-            : round($account->balance / $usdRate, 2);
-
-        $account->save();
-    }
 }

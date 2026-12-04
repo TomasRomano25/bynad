@@ -27,16 +27,15 @@ class Budget extends Model
         return $this->hasMany(VariableExpense::class);
     }
 
+    /** Spent this month, in ARS: budgets are kept in ARS, expenses may be in USD. */
     public function getSpentAttribute(): float
     {
-        return $this->variableExpenses()
-            ->whereMonth('date', now()->month)
-            ->whereYear('date', now()->year)
-            ->sum('amount');
+        return app(\App\Services\FinanceService::class)
+            ->budgetSpentArs($this, (int) now()->month, (int) now()->year);
     }
 
     public function getRemainingAttribute(): float
     {
-        return $this->amount - $this->spent;
+        return round((float) $this->amount - $this->spent, 2);
     }
 }
