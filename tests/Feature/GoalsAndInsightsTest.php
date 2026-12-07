@@ -468,6 +468,23 @@ class GoalsAndInsightsTest extends TestCase
         $this->assertNull(collect($report['findings'])->firstWhere('key', 'objetivos_en_riesgo'));
     }
 
+    public function test_never_marking_a_gasto_as_unnecessary_is_reported_as_a_gap_not_a_win(): void
+    {
+        foreach ([1, 2] as $monthsAgo) {
+            $date = Carbon::today()->subMonths($monthsAgo)->startOfMonth()->addDays(5);
+            $this->income(500_000, $date->toDateString());
+            // Todo marcado como necesario.
+            $this->expense(200_000, 'Supermercado', true, $date->toDateString());
+        }
+
+        $report = app(InsightService::class)->report([$this->user->id], 6);
+        $finding = collect($report['findings'])->firstWhere('key', 'gasto_innecesario');
+
+        $this->assertNotNull($finding);
+        $this->assertSame('info', $finding['severity'], 'Cero innecesarios no puede figurar como "bien"');
+        $this->assertStringContainsString('No estas marcando', $finding['title']);
+    }
+
     public function test_the_reports_page_loads(): void
     {
         $this->income(100_000, Carbon::today()->subMonth()->toDateString());

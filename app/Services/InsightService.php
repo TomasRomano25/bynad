@@ -300,6 +300,22 @@ class InsightService
             return null;
         }
 
+        if ($unnecessary <= 0) {
+            // Cero innecesarios no es un logro: es que la marca no se esta
+            // usando, y con eso esa senal no sirve para nada.
+            return $this->finding(
+                'gasto_innecesario',
+                self::INFO,
+                'No estas marcando ningun gasto como innecesario',
+                'Por eso no se puede distinguir lo que no se puede evitar de lo que si. Es la unica parte del gasto sobre la que tenes control inmediato, y hoy es invisible.',
+                [
+                    'variable_periodo' => round($variable, 2),
+                    'innecesario_periodo' => 0.0,
+                ],
+                'Al cargar un gasto, destildalo cuando sea evitable. Con dos meses marcados ya se puede ver cuanto margen real tenes.'
+            );
+        }
+
         $share = $unnecessary / $variable * 100;
 
         $last = $closed[count($closed) - 1];
