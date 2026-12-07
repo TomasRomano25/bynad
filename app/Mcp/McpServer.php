@@ -57,7 +57,11 @@ class McpServer
         return 0;
     }
 
-    private function handle(array $message): ?array
+    /**
+     * Route one JSON-RPC message and return the response, or null when the
+     * message was a notification. Shared by the stdio loop and the HTTP endpoint.
+     */
+    public function handle(array $message): ?array
     {
         $id = $message['id'] ?? null;
         $method = $message['method'] ?? '';

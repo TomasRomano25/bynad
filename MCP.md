@@ -4,7 +4,8 @@ Expone la app como herramientas MCP para manejarla por chat desde Claude Code
 (o cualquier cliente MCP): cargar gastos e ingresos, mover plata entre cuentas,
 administrar tarjetas, presupuestos y patrimonio, y pedir reportes.
 
-- **Transporte**: stdio (JSON-RPC 2.0, una linea por mensaje).
+- **Transporte**: stdio (JSON-RPC 2.0, una linea por mensaje) o HTTP (`POST /mcp`,
+  para el connector remoto que usa la app del celular).
 - **Arranque**: `php artisan mcp:serve`
 - **Herramientas**: 63. Para verlas: `php artisan mcp:serve --list-tools`
 - **No usa HTTP ni tokens**: habla directo con Eloquent, con la misma logica de
@@ -57,7 +58,40 @@ apuntando a `127.0.0.1:3307`, pero el tunel hay que mantenerlo levantado.
 > (`bynad-finance` local y `bynad-prod`) para no cargar gastos en la base
 > equivocada.
 
-### 4. Claude Desktop
+### 4. Desde el celular (connector remoto)
+
+La app de Claude en el celular no puede arrancar un proceso en tu maquina, asi
+que los dos modos anteriores no le sirven. Para eso esta el endpoint remoto:
+Claude se conecta desde la nube de Anthropic a `https://bynadfinance.com/mcp`.
+
+En el servidor, una sola vez:
+
+```bash
+php artisan mcp:token          # genera el token y lo guarda en .env
+php artisan mcp:token --show   # volver a verlo
+php artisan mcp:token --rotate # rotarlo (invalida el anterior)
+php artisan mcp:token --revoke # apagar el endpoint
+```
+
+Despues, en **claude.ai desde una computadora** (en el celular la carga de
+connectors es beta):
+
+1. Customize > Connectors > + Add > Add custom connector.
+2. URL: `https://bynadfinance.com/mcp`
+3. Autenticacion: credencial fija, header `Authorization` con valor
+   `Bearer <token>`.
+
+Una vez conectado ahi, aparece en la app de iOS y Android la proxima vez que
+inicies sesion.
+
+Sin token configurado el endpoint responde 503, o sea que nace apagado. Solo
+acepta HTTPS fuera de local, y esta limitado a 120 pedidos por minuto por token.
+
+> Este endpoint da acceso de lectura y escritura a las finanzas de la familia a
+> cualquiera que tenga el token. Si sospechas que se filtro:
+> `php artisan mcp:token --rotate`.
+
+### 5. Claude Desktop
 
 En `claude_desktop_config.json`:
 
