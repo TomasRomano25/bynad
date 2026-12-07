@@ -7,7 +7,7 @@ administrar tarjetas, presupuestos y patrimonio, y pedir reportes.
 - **Transporte**: stdio (JSON-RPC 2.0, una linea por mensaje) o HTTP (`POST /mcp`,
   para el connector remoto que usa la app del celular).
 - **Arranque**: `php artisan mcp:serve`
-- **Herramientas**: 63. Para verlas: `php artisan mcp:serve --list-tools`
+- **Herramientas**: 73. Para verlas: `php artisan mcp:serve --list-tools`
 - **No usa HTTP ni tokens**: habla directo con Eloquent, con la misma logica de
   saldos que la web.
 
@@ -159,6 +159,9 @@ con el mail mal escrito). Los datos no se comparten entre familias, asi que
 | Presupuestos | `budgets_list`, `budget_create`, `budget_update`, `budget_delete` |
 | Patrimonio | `assets_list`, `asset_create`, `asset_update`, `asset_delete` |
 | Supermercado | `supermarket_products_list`, `supermarket_product_create`, `supermarket_product_update`, `supermarket_product_delete`, `supermarket_purchase_create`, `supermarket_purchases_list`, `supermarket_purchase_delete` |
+| Objetivos | `goals_list`, `goal_show`, `goal_create`, `goal_update`, `goal_delete` |
+| Plan de ejecucion | `goal_milestones_set`, `goal_milestone_add`, `goal_milestone_update`, `goal_milestone_delete` |
+| Reportes | `insights_report` |
 
 `finance_query` corre un unico `SELECT` de solo lectura: rechaza cualquier
 escritura y agrega `LIMIT` si no lo trae. Sirve para los reportes que las otras
@@ -185,6 +188,37 @@ agregar a `.claude/settings.local.json`:
 ```
 
 Las de escritura conviene dejarlas pidiendo confirmacion.
+
+## Objetivos y reportes
+
+Un objetivo no guarda su avance: lo **calcula** cruzando lo que ya se carga en
+la app. La metrica define de donde sale:
+
+| Metrica | Mide |
+|---|---|
+| `saldo_cuentas` | la suma de los saldos de las cuentas vinculadas |
+| `ahorro_neto` | ingresos menos gastos desde que arranco |
+| `gasto_innecesario` | lo gastado en variables marcados innecesarios |
+| `gasto_categoria` | lo gastado en una categoria |
+| `ingresos` | los ingresos del periodo |
+| `patrimonio` | activos mas saldos de cuentas |
+| `manual` | lo que se cargue a mano |
+
+`direction=acumular` es llegar a un monto; `limitar` es no pasarse de el.
+`period=mensual` mide el mes en curso; `total` mide desde `start_date`.
+
+Con una `target_date` el sistema calcula cuanto hace falta por mes y si el
+ritmo alcanza, asi un objetivo deja de ser un deseo y pasa a ser un plan. Cada
+objetivo tiene ademas una lista de pasos (`goal_milestones_set` para dictar el
+plan entero de una vez, `goal_milestone_update` para ir tachandolos).
+
+`insights_report` devuelve el diagnostico: tasa de ahorro, meses en rojo, peso
+del gasto innecesario, categorias en alza, concentracion, gastos que se repiten
+todos los meses (suscripciones olvidadas), presupuestos excedidos, cuantos
+meses cubre el colchon, exposicion a dolares, gastos atipicos, retenciones
+viejas y objetivos fuera de curso. Cada hallazgo trae los numeros con los que
+se concluyo, asi se puede discutir contra la base. El mes en curso queda afuera
+porque esta incompleto.
 
 ## Saldos
 

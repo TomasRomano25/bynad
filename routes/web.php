@@ -93,6 +93,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/income-jobs/{incomeJob}', [\App\Http\Controllers\IncomeJobController::class, 'destroy'])->name('income-jobs.destroy');
 
     // Assets
+    // Objetivos economicos y su plan de ejecucion
+    Route::get('/goals', [\App\Http\Controllers\GoalController::class, 'index'])->name('goals.index');
+    Route::post('/goals', [\App\Http\Controllers\GoalController::class, 'store'])->name('goals.store');
+    Route::put('/goals/{goal}', [\App\Http\Controllers\GoalController::class, 'update'])->name('goals.update');
+    Route::delete('/goals/{goal}', [\App\Http\Controllers\GoalController::class, 'destroy'])->name('goals.destroy');
+    Route::post('/goals/{goal}/milestones', [\App\Http\Controllers\GoalController::class, 'storeMilestone'])->name('goals.milestones.store');
+    Route::put('/goal-milestones/{milestone}', [\App\Http\Controllers\GoalController::class, 'updateMilestone'])->name('goals.milestones.update');
+    Route::delete('/goal-milestones/{milestone}', [\App\Http\Controllers\GoalController::class, 'destroyMilestone'])->name('goals.milestones.destroy');
+
+    // Reportes: diagnostico economico
+    Route::get('/reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports.index');
+
     Route::get('/assets', [AssetController::class, 'index'])->name('assets.index');
     Route::post('/assets', [AssetController::class, 'store'])->name('assets.store');
     Route::put('/assets/{asset}', [AssetController::class, 'update'])->name('assets.update');

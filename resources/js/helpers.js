@@ -90,3 +90,46 @@ export const variableExpenseCategories = [
     'Deporte',
     'Otro',
 ];
+
+export const goalTypes = {
+    ahorro: 'Ahorro',
+    compra: 'Compra',
+    mudanza: 'Mudanza',
+    deuda: 'Deuda',
+    ingreso: 'Ingreso',
+    habito: 'Hábito',
+    otro: 'Otro',
+};
+
+// Que mide cada objetivo. El texto es el que se muestra al elegir la métrica,
+// así queda claro de dónde sale el avance sin tener que leer documentación.
+export const goalMetrics = {
+    saldo_cuentas: 'Saldo de las cuentas que elija',
+    ahorro_neto: 'Ingresos menos gastos desde que arrancó',
+    gasto_innecesario: 'Lo gastado en cosas innecesarias',
+    gasto_categoria: 'Lo gastado en una categoría',
+    ingresos: 'Ingresos del período',
+    patrimonio: 'Patrimonio total (activos + cuentas)',
+    manual: 'Lo que cargue a mano',
+};
+
+export const goalStatuses = {
+    activo: 'Activo',
+    pausado: 'Pausado',
+    cumplido: 'Cumplido',
+    abandonado: 'Abandonado',
+};
+
+export const milestoneStatuses = {
+    pendiente: 'Pendiente',
+    en_curso: 'En curso',
+    cumplido: 'Cumplido',
+    descartado: 'Descartado',
+};
+
+export const severityStyles = {
+    alerta:   { label: 'Alerta',   chip: 'bg-rose-100 text-rose-700',      bar: 'bg-rose-500',    ring: 'border-rose-200' },
+    atencion: { label: 'Atención', chip: 'bg-amber-100 text-amber-700',    bar: 'bg-amber-500',   ring: 'border-amber-200' },
+    info:     { label: 'Dato',     chip: 'bg-blue-100 text-blue-700',      bar: 'bg-blue-500',    ring: 'border-blue-200' },
+    ok:       { label: 'Bien',     chip: 'bg-emerald-100 text-emerald-700', bar: 'bg-emerald-500', ring: 'border-emerald-200' },
+};

@@ -7,7 +7,9 @@ use App\Mcp\Tools\AssetTools;
 use App\Mcp\Tools\BudgetTools;
 use App\Mcp\Tools\CreditCardTools;
 use App\Mcp\Tools\FixedExpenseTools;
+use App\Mcp\Tools\GoalTools;
 use App\Mcp\Tools\IncomeTools;
+use App\Mcp\Tools\InsightTools;
 use App\Mcp\Tools\OverviewTools;
 use App\Mcp\Tools\SupermarketTools;
 use App\Mcp\Tools\TransferTools;
@@ -34,6 +36,8 @@ class ToolRegistry
             BudgetTools::class,
             AssetTools::class,
             SupermarketTools::class,
+            GoalTools::class,
+            InsightTools::class,
         ];
 
         foreach ($providers as $provider) {
