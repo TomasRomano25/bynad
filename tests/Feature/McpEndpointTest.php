@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Account;
 use App\Models\Family;
+use App\Models\McpToken;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -16,15 +17,17 @@ class McpEndpointTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const TOKEN = 'test-token-0123456789abcdef';
-
     private User $user;
+
+    private User $partner;
+
+    private string $token;
+
+    private string $partnerToken;
 
     protected function setUp(): void
     {
         parent::setUp();
-
-        config(['mcp.http_token' => self::TOKEN, 'mcp.user_email' => 'dueno@bynad.test']);
 
         $family = Family::create(['name' => 'Test', 'usd_rate' => 1000]);
 
@@ -35,11 +38,24 @@ class McpEndpointTest extends TestCase
             'email_verified_at' => now(),
         ]);
 
+        $this->partner = User::create([
+            'name' => 'Karen',
+            'email' => 'karen@bynad.test',
+            'password' => 'secret',
+            'email_verified_at' => now(),
+        ]);
+
         $family->users()->attach($this->user->id, ['role' => 'admin']);
+        $family->users()->attach($this->partner->id, ['role' => 'member']);
+
+        [, $this->token] = McpToken::issueFor($this->user, 'test');
+        [, $this->partnerToken] = McpToken::issueFor($this->partner, 'test');
     }
 
-    private function rpc(array $message, ?string $token = self::TOKEN)
+    private function rpc(array $message, ?string $token = null)
     {
+        $token ??= $this->token;
+
         $headers = ['Accept' => 'application/json'];
 
         if ($token !== null) {
@@ -51,7 +67,8 @@ class McpEndpointTest extends TestCase
 
     public function test_it_refuses_requests_without_a_token(): void
     {
-        $this->rpc(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'], null)
+        $this->withHeaders(['Accept' => 'application/json'])
+            ->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'])
             ->assertStatus(401);
     }
 
@@ -61,12 +78,68 @@ class McpEndpointTest extends TestCase
             ->assertStatus(401);
     }
 
-    public function test_it_is_switched_off_when_no_token_is_configured(): void
+    public function test_it_is_switched_off_when_no_token_has_been_issued(): void
     {
-        config(['mcp.http_token' => '']);
+        McpToken::query()->delete();
 
         $this->rpc(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'])
             ->assertStatus(503);
+    }
+
+    public function test_a_revoked_token_stops_working(): void
+    {
+        [$record, $token] = McpToken::issueFor($this->user, 'temporal');
+
+        $this->rpc(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'], $token)->assertOk();
+
+        $record->delete();
+
+        $this->rpc(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'], $token)->assertStatus(401);
+    }
+
+    public function test_each_token_acts_as_its_own_owner(): void
+    {
+        $mine = $this->rpc([
+            'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
+            'params' => ['name' => 'family_members', 'arguments' => []],
+        ])->assertOk();
+
+        $hers = $this->rpc([
+            'jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call',
+            'params' => ['name' => 'family_members', 'arguments' => []],
+        ], $this->partnerToken)->assertOk();
+
+        $actingAs = fn ($response) => json_decode(
+            $response->json('result.content.0.text'), true
+        )['acting_as']['id'];
+
+        $this->assertSame($this->user->id, $actingAs($mine));
+        $this->assertSame($this->partner->id, $actingAs($hers));
+    }
+
+    public function test_what_karen_loads_is_recorded_under_her_name(): void
+    {
+        $this->rpc([
+            'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
+            'params' => [
+                'name' => 'variable_expense_create',
+                'arguments' => ['description' => 'Farmacia', 'amount' => 9_000],
+            ],
+        ], $this->partnerToken)->assertOk();
+
+        $expense = \App\Models\VariableExpense::firstOrFail();
+
+        $this->assertSame($this->partner->id, $expense->user_id, 'El gasto quedo a nombre de otra persona');
+    }
+
+    public function test_the_token_records_when_it_was_last_used(): void
+    {
+        $record = McpToken::where('user_id', $this->user->id)->firstOrFail();
+        $this->assertNull($record->last_used_at);
+
+        $this->rpc(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'])->assertOk();
+
+        $this->assertNotNull($record->fresh()->last_used_at);
     }
 
     public function test_it_completes_the_mcp_handshake(): void
@@ -82,7 +155,7 @@ class McpEndpointTest extends TestCase
             ->assertJsonPath('result.protocolVersion', '2025-06-18')
             ->assertJsonPath('result.serverInfo.name', 'bynad-finance');
 
-        // It acts as the configured user, not just any user in the database.
+        // It acts as the token's owner, not as whoever happens to be first.
         $this->assertStringContainsString('dueno@bynad.test', $response->json('result.instructions'));
     }
 
@@ -136,7 +209,7 @@ class McpEndpointTest extends TestCase
 
     public function test_get_is_not_a_transport(): void
     {
-        $this->withHeaders(['Authorization' => 'Bearer '.self::TOKEN])
+        $this->withHeaders(['Authorization' => 'Bearer '.$this->token])
             ->getJson('/mcp')
             ->assertStatus(405);
     }

@@ -26,8 +26,11 @@ class McpHttpController extends Controller
             return $this->parseError();
         }
 
+        // Who the caller is was already settled by the token middleware.
+        $user = $request->attributes->get('mcp_user');
+
         $server = new McpServer(
-            new ToolRegistry(Context::boot(config('mcp.user_email'))),
+            new ToolRegistry(Context::bootAs($user)),
             'bynad-finance',
             '1.0.0'
         );

@@ -2,77 +2,130 @@
 
 namespace App\Console\Commands;
 
+use App\Models\McpToken as TokenRecord;
+use App\Models\User;
 use Illuminate\Console\Command;
 
 class McpToken extends Command
 {
     protected $signature = 'mcp:token
-        {--rotate : Generar un token nuevo y reemplazar el actual}
-        {--revoke : Apagar el endpoint remoto borrando el token}
-        {--show : Mostrar el token actual completo}';
+        {action=list : list, issue o revoke}
+        {who? : Email (o nombre) de la persona al emitir, o id del token al revocar}
+        {--label= : Nota para reconocer el token (ej: "celular de Karen")}';
 
-    protected $description = 'Gestiona el token del endpoint MCP remoto (POST /mcp)';
+    protected $description = 'Emite, lista y revoca los tokens del endpoint MCP remoto (POST /mcp)';
 
     public function handle(): int
     {
-        $current = (string) config('mcp.http_token');
+        return match ($this->argument('action')) {
+            'issue' => $this->issue(),
+            'revoke' => $this->revoke(),
+            'list' => $this->list(),
+            default => $this->invalidAction(),
+        };
+    }
 
-        if ($this->option('revoke')) {
-            $this->write('');
-            $this->warn('Token borrado: el endpoint remoto quedo apagado y responde 503.');
-            $this->line('El connector de Claude va a dejar de funcionar hasta que generes uno nuevo.');
+    private function issue(): int
+    {
+        $who = (string) $this->argument('who');
 
-            return self::SUCCESS;
+        if ($who === '') {
+            $this->error('Deci para quien: php artisan mcp:token issue karen@ejemplo.com');
+
+            return self::FAILURE;
         }
 
-        if ($this->option('rotate') || $current === '') {
-            $token = bin2hex(random_bytes(32));
-            $this->write($token);
+        $user = User::where('email', $who)->first()
+            ?? User::where('name', $who)->first();
 
-            $this->info($current === '' ? 'Token generado.' : 'Token rotado: el anterior ya no sirve.');
+        if (! $user) {
+            $this->error("No encontre un usuario con email o nombre \"{$who}\".");
             $this->newLine();
-            $this->line('  URL del connector:  '.rtrim((string) config('app.url'), '/').'/mcp');
-            $this->line('  Token:              '.$token);
-            $this->newLine();
-            $this->comment('Pegalo en claude.ai > Customize > Connectors > Add custom connector,');
-            $this->comment('como credencial fija (Authorization: Bearer <token>).');
+            $this->line('Usuarios disponibles:');
 
-            return self::SUCCESS;
+            foreach (User::orderBy('id')->get() as $u) {
+                $this->line("  {$u->id}  {$u->name}  <{$u->email}>");
+            }
+
+            return self::FAILURE;
         }
 
-        if ($current === '') {
-            $this->warn('No hay token configurado: el endpoint remoto esta apagado.');
+        [$record, $token] = TokenRecord::issueFor($user, $this->option('label'));
 
-            return self::SUCCESS;
-        }
-
-        $this->info('El endpoint remoto esta activo.');
-        $this->line('  URL:   '.rtrim((string) config('app.url'), '/').'/mcp');
-        $this->line('  Token: '.($this->option('show')
-            ? $current
-            : substr($current, 0, 6).str_repeat('*', 20).substr($current, -4).'   (usa --show para verlo completo)'));
+        $this->info("Token emitido para {$user->name} <{$user->email}>.");
+        $this->newLine();
+        $this->line('  URL del connector:  '.rtrim((string) config('app.url'), '/').'/mcp');
+        $this->line('  Authorization:      Bearer '.$token);
+        $this->newLine();
+        $this->comment('Se muestra una sola vez: en la base queda solo un hash.');
+        $this->comment('Para revocarlo: php artisan mcp:token revoke '.$record->id);
 
         return self::SUCCESS;
     }
 
-    /** Persist the token in .env, adding the key when it is not there yet. */
-    private function write(string $token): void
+    private function revoke(): int
     {
-        $path = base_path('.env');
-        $contents = file_get_contents($path);
+        $id = (string) $this->argument('who');
 
-        if (preg_match('/^MCP_HTTP_TOKEN=.*$/m', $contents)) {
-            $contents = preg_replace('/^MCP_HTTP_TOKEN=.*$/m', 'MCP_HTTP_TOKEN='.$token, $contents);
-        } else {
-            $contents = rtrim($contents, "\n")
-                ."\n\n# Token del endpoint MCP remoto (php artisan mcp:token)\nMCP_HTTP_TOKEN=".$token."\n";
+        if ($id === '') {
+            $this->error('Deci cual: php artisan mcp:token revoke <id>  (vele el id con mcp:token list)');
+
+            return self::FAILURE;
         }
 
-        file_put_contents($path, $contents);
+        $token = TokenRecord::with('user')->find((int) $id);
 
-        // The config cache would otherwise keep serving the old token.
-        if (file_exists(base_path('bootstrap/cache/config.php'))) {
-            $this->call('config:cache');
+        if (! $token) {
+            $this->error("No existe un token con id {$id}.");
+
+            return self::FAILURE;
         }
+
+        $owner = $token->user?->name ?? 'usuario eliminado';
+        $token->delete();
+
+        $this->info("Token {$id} de {$owner} revocado: deja de funcionar ya mismo.");
+
+        if (TokenRecord::count() === 0) {
+            $this->warn('No quedan tokens: el endpoint remoto quedo apagado (responde 503).');
+        }
+
+        return self::SUCCESS;
+    }
+
+    private function list(): int
+    {
+        $tokens = TokenRecord::with('user')->orderBy('id')->get();
+
+        if ($tokens->isEmpty()) {
+            $this->warn('No hay tokens emitidos: el endpoint remoto esta apagado.');
+            $this->line('Para habilitarlo: php artisan mcp:token issue tu@email.com');
+
+            return self::SUCCESS;
+        }
+
+        $this->line('Endpoint: '.rtrim((string) config('app.url'), '/').'/mcp');
+        $this->newLine();
+
+        $this->table(
+            ['id', 'persona', 'email', 'nota', 'token', 'ultimo uso'],
+            $tokens->map(fn (TokenRecord $t) => [
+                $t->id,
+                $t->user?->name ?? '(usuario eliminado)',
+                $t->user?->email ?? '-',
+                $t->label ?? '-',
+                $t->token_hint,
+                $t->last_used_at?->diffForHumans() ?? 'nunca',
+            ])->all()
+        );
+
+        return self::SUCCESS;
+    }
+
+    private function invalidAction(): int
+    {
+        $this->error('Accion invalida. Usa: list, issue <email> o revoke <id>.');
+
+        return self::FAILURE;
     }
 }

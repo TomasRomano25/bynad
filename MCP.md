@@ -64,14 +64,20 @@ La app de Claude en el celular no puede arrancar un proceso en tu maquina, asi
 que los dos modos anteriores no le sirven. Para eso esta el endpoint remoto:
 Claude se conecta desde la nube de Anthropic a `https://bynadfinance.com/mcp`.
 
-En el servidor, una sola vez:
+**Cada persona tiene su propio token**, y el token define como quien actua el
+endpoint. Eso importa: con un token compartido, todo lo que cargue uno queda
+registrado a nombre del otro.
+
+En el servidor:
 
 ```bash
-php artisan mcp:token          # genera el token y lo guarda en .env
-php artisan mcp:token --show   # volver a verlo
-php artisan mcp:token --rotate # rotarlo (invalida el anterior)
-php artisan mcp:token --revoke # apagar el endpoint
+php artisan mcp:token list                                  # quien tiene acceso
+php artisan mcp:token issue karen@ejemplo.com --label=celu  # emitir
+php artisan mcp:token revoke 2                              # revocar
 ```
+
+El token se muestra una sola vez: en la base queda solo un hash (sha256), asi
+que una filtracion de la base no entrega tokens usables.
 
 Despues, en **claude.ai desde una computadora** (en el celular la carga de
 connectors es beta):
@@ -82,14 +88,14 @@ connectors es beta):
    `Bearer <token>`.
 
 Una vez conectado ahi, aparece en la app de iOS y Android la proxima vez que
-inicies sesion.
+inicies sesion. Cada integrante hace esto desde su propia cuenta de Claude con
+su propio token.
 
-Sin token configurado el endpoint responde 503, o sea que nace apagado. Solo
+Sin ningun token emitido el endpoint responde 503, o sea que nace apagado. Solo
 acepta HTTPS fuera de local, y esta limitado a 120 pedidos por minuto por token.
 
-> Este endpoint da acceso de lectura y escritura a las finanzas de la familia a
-> cualquiera que tenga el token. Si sospechas que se filtro:
-> `php artisan mcp:token --rotate`.
+> El token da acceso de lectura y escritura a las finanzas de la familia a
+> quien lo tenga. Si sospechas que se filtro, revocalo y emiti uno nuevo.
 
 ### 5. Claude Desktop
 

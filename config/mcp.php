@@ -20,12 +20,14 @@ return [
     | Endpoint MCP remoto
     |--------------------------------------------------------------------------
     |
-    | Token que habilita POST /mcp, el endpoint que usa el connector de Claude
-    | (y por lo tanto la app del celular). Sin token el endpoint queda apagado.
-    | Para rotarlo: php artisan mcp:token --rotate
+    | El endpoint POST /mcp no se configura aca: cada persona tiene su propio
+    | token guardado (hasheado) en la tabla mcp_tokens, y el token es el que
+    | define como quien actua. Sin tokens emitidos el endpoint esta apagado.
+    |
+    |   php artisan mcp:token list
+    |   php artisan mcp:token issue karen@ejemplo.com --label="celular"
+    |   php artisan mcp:token revoke 2
     |
     */
-
-    'http_token' => env('MCP_HTTP_TOKEN', ''),
 
 ];

@@ -28,10 +28,9 @@ class Context
 
     public float $usdRate;
 
+    /** Act as a user resolved by email (stdio server and console). */
     public static function boot(?string $email = null): self
     {
-        $self = new self();
-
         $email = $email ?: config('mcp.user_email');
 
         $user = $email
@@ -53,6 +52,14 @@ class Context
         if (! $user) {
             throw new \RuntimeException('No hay usuarios en la base de datos; no se puede iniciar el MCP.');
         }
+
+        return self::bootAs($user);
+    }
+
+    /** Act as a specific user (remote endpoint, where the token identifies them). */
+    public static function bootAs(User $user): self
+    {
+        $self = new self();
 
         Auth::login($user);
 

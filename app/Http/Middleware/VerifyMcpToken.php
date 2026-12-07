@@ -2,35 +2,47 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\McpToken;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Guards the remote MCP endpoint with a fixed bearer token.
+ * Guards the remote MCP endpoint and decides who the caller is.
  *
- * Claude calls this endpoint from Anthropic's cloud, so the source address is
- * not something we can pin down: the token is the only thing standing between
- * the internet and the family's finances. It is compared in constant time, and
- * the endpoint refuses to work at all unless a token is configured.
+ * Claude calls from Anthropic's cloud, so the source address tells us nothing:
+ * the token is both the credential and the identity. Each person has their own,
+ * so what they load is recorded under their name and not someone else's.
  */
 class VerifyMcpToken
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $expected = (string) config('mcp.http_token');
-
-        if ($expected === '') {
-            return $this->deny('El endpoint MCP no esta habilitado: falta MCP_HTTP_TOKEN.', 503);
-        }
-
-        if (! hash_equals($expected, $this->presentedToken($request))) {
-            return $this->deny('Token invalido.', 401);
-        }
-
         if (! $request->secure() && ! app()->environment('local', 'testing')) {
             return $this->deny('El endpoint MCP solo se puede usar por HTTPS.', 403);
         }
+
+        // With no tokens issued the endpoint is off, which is the default.
+        if (McpToken::count() === 0) {
+            return $this->deny('El endpoint MCP no esta habilitado: no hay tokens emitidos.', 503);
+        }
+
+        $presented = $this->presentedToken($request);
+
+        if ($presented === '') {
+            return $this->deny('Falta el token: manda Authorization: Bearer <token>.', 401);
+        }
+
+        $token = McpToken::resolve($presented);
+
+        if (! $token || ! $token->user) {
+            return $this->deny('Token invalido o revocado.', 401);
+        }
+
+        $token->touchUsage();
+
+        // The controller boots the MCP context as this user.
+        $request->attributes->set('mcp_user', $token->user);
 
         return $next($request);
     }
