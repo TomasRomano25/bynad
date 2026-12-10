@@ -1,5 +1,6 @@
 <script setup>
 import Hero3D from '@/Components/Landing/Hero3D.vue';
+import Features3D from '@/Components/Landing/Features3D.vue';
 // Lo que Google usa para entender que es Bynad y mostrarlo mejor en los
 // resultados. Se escribe una sola vez y vive con la pagina.
 const structuredData = JSON.stringify({
@@ -22,44 +23,6 @@ import { ref } from 'vue';
 defineProps({ posts: Array });
 
 
-const features = [
-    {
-        icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z',
-        title: 'Dashboard en tiempo real',
-        desc: 'Visualiza toda tu situacion financiera familiar en graficos claros y actualizados al instante.',
-        color: 'from-blue-500 to-cyan-500',
-    },
-    {
-        icon: 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z',
-        title: 'Cuentas y tarjetas',
-        desc: 'Administra bancos, billeteras virtuales y tarjetas de credito de todos los miembros.',
-        color: 'from-violet-500 to-purple-600',
-    },
-    {
-        icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2',
-        title: 'Gastos fijos y variables',
-        desc: 'Controla lo que gasta cada miembro. Presupuestos, categorias y alertas automaticas.',
-        color: 'from-rose-500 to-pink-600',
-    },
-    {
-        icon: 'M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
-        title: 'Ingresos compartidos',
-        desc: 'Registra ingresos por persona y fuente. Evolucion mensual y anual con graficos detallados.',
-        color: 'from-emerald-500 to-teal-600',
-    },
-    {
-        icon: 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5',
-        title: 'Patrimonio familiar',
-        desc: 'Tus activos en pesos y dolares con conversion automatica. Inmuebles, crypto, inversiones.',
-        color: 'from-amber-500 to-orange-600',
-    },
-    {
-        icon: 'M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z',
-        title: 'Control de supermercado',
-        desc: 'Registra cada compra con productos y precios. Seguimiento de gastos del hogar mes a mes.',
-        color: 'from-sky-500 to-blue-600',
-    },
-];
 
 const steps = [
     { n: '01', title: 'Crea tu familia', desc: 'Registrate y se crea automaticamente tu grupo familiar. Comparte el codigo con tu pareja o familia.' },
@@ -157,29 +120,8 @@ const steps = [
             </div>
         </section>
 
-        <!-- ═══ FEATURES ═══ -->
-        <section id="features" class="py-24">
-            <div class="max-w-7xl mx-auto px-6">
-                <div class="text-center mb-16 space-y-4">
-                    <span class="inline-block px-4 py-1.5 bg-blue-500/10 border border-blue-500/20 rounded-full text-blue-400 text-sm font-medium">Funcionalidades</span>
-                    <h2 class="text-4xl font-bold">Todo lo que tu familia necesita</h2>
-                    <p class="text-gray-400 max-w-xl mx-auto">Cada herramienta diseñada para que la gestion financiera familiar sea simple, clara y efectiva.</p>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <div v-for="f in features" :key="f.title"
-                        class="group relative bg-[#0d1929] border border-white/5 rounded-2xl p-6 hover:border-white/15 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-blue-500/5">
-                        <div :class="`w-12 h-12 rounded-xl bg-gradient-to-br ${f.color} flex items-center justify-center mb-5 shadow-lg`">
-                            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" :d="f.icon"/>
-                            </svg>
-                        </div>
-                        <h3 class="text-lg font-semibold mb-2 text-white">{{ f.title }}</h3>
-                        <p class="text-gray-400 text-sm leading-relaxed">{{ f.desc }}</p>
-                    </div>
-                </div>
-            </div>
-        </section>
+        <!-- ═══ FUNCIONALIDADES (escena 3D) ═══ -->
+        <Features3D />
 
         <!-- ═══ HOW IT WORKS ═══ -->
         <section class="py-24 bg-[#080f1e]">

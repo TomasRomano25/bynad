@@ -6,6 +6,26 @@ import Toast from '@/Components/UI/Toast.vue';
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 const isAdmin = computed(() => page.props.auth.is_admin);
+const plan = computed(() => page.props.plan);
+
+// Lo que esta mas cerca de llenarse, para avisar antes de que moleste.
+const tightest = computed(() => {
+    const usage = plan.value?.usage;
+
+    if (!usage || plan.value.is_premium) {
+        return null;
+    }
+
+    const labels = {
+        members: 'personas', accounts: 'cuentas', credit_cards: 'tarjetas',
+        goals: 'objetivos', budgets: 'presupuestos',
+    };
+
+    return Object.entries(usage)
+        .filter(([, v]) => typeof v.limit === 'number')
+        .map(([k, v]) => ({ key: k, label: labels[k] ?? k, ...v, ratio: v.used / v.limit }))
+        .sort((a, b) => b.ratio - a.ratio)[0] ?? null;
+});
 const sidebarOpen = ref(false);
 
 const allNavigation = [
@@ -63,6 +83,22 @@ const logout = () => {
                         </Link>
                     </template>
                 </nav>
+
+                <div v-if="plan" class="px-4 pb-4">
+                    <Link
+                        :href="route('plans')"
+                        @click="sidebarOpen = false"
+                        :class="[
+                            'flex items-center justify-between rounded-xl px-4 py-3 border text-sm font-semibold',
+                            plan.is_premium
+                                ? 'bg-indigo-50 border-indigo-100 text-indigo-700'
+                                : 'bg-gray-50 border-gray-100 text-gray-600',
+                        ]"
+                    >
+                        Plan {{ plan.is_premium ? 'premium' : 'gratis' }}
+                        <span v-if="!plan.is_premium" class="text-indigo-600">Mejorar</span>
+                    </Link>
+                </div>
             </div>
         </div>
 
@@ -90,7 +126,40 @@ const logout = () => {
                     </template>
                 </nav>
 
-                <div class="border-t border-gray-100 p-4">
+                <div v-if="plan" class="px-4 pt-3">
+                    <Link
+                        :href="route('plans')"
+                        :class="[
+                            'block rounded-xl px-3 py-2.5 border transition-colors',
+                            plan.is_premium
+                                ? 'bg-indigo-50 border-indigo-100 hover:bg-indigo-100/70'
+                                : 'bg-gray-50 border-gray-100 hover:bg-gray-100',
+                        ]"
+                        :title="plan.is_premium ? 'Tu familia tiene premium' : 'Ver que incluye premium'"
+                    >
+                        <span class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold" :class="plan.is_premium ? 'text-indigo-700' : 'text-gray-600'">
+                                Plan {{ plan.is_premium ? 'premium' : 'gratis' }}
+                            </span>
+                            <span v-if="!plan.is_premium" class="text-xs font-semibold text-indigo-600">Mejorar</span>
+                        </span>
+                        <span v-if="tightest" class="block mt-1.5">
+                            <span class="flex items-center justify-between text-xs text-gray-500">
+                                <span>{{ tightest.label }}</span>
+                                <span>{{ tightest.used }} de {{ tightest.limit }}</span>
+                            </span>
+                            <span class="mt-1 block h-1.5 rounded-full bg-gray-200 overflow-hidden">
+                                <span
+                                    class="block h-full rounded-full transition-all"
+                                    :class="tightest.used >= tightest.limit ? 'bg-rose-500' : 'bg-indigo-500'"
+                                    :style="{ width: Math.min(100, tightest.ratio * 100) + '%' }"
+                                ></span>
+                            </span>
+                        </span>
+                    </Link>
+                </div>
+
+                <div class="border-t border-gray-100 p-4 mt-3">
                     <div class="flex items-center gap-3 px-3 py-2">
                         <Link :href="route('profile.edit')" class="flex items-center gap-3 flex-1 min-w-0 rounded-lg hover:bg-gray-50 transition-colors -mx-1 px-1 py-1" title="Perfil y cotizacion del dolar">
                             <div class="w-9 h-9 bg-gradient-to-br from-emerald-400 to-cyan-500 rounded-full flex items-center justify-center shadow-md shadow-emerald-200/50">
