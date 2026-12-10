@@ -8,6 +8,7 @@ use App\Models\CreditCardExpense;
 use App\Models\CreditCardPayment;
 use App\Models\Setting;
 use App\Services\FinanceService;
+use App\Services\PlanService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -116,6 +117,15 @@ class CreditCardController extends Controller
         ]);
 
         try {
+            // El plan gratis tiene un tope de credit_cards. Nunca esconde lo ya
+            // cargado: solo frena agregar mas.
+            $plans = app(PlanService::class);
+            $family = $request->user()->families()->first();
+
+            if (! $plans->canAdd($family, 'credit_cards')) {
+                return redirect()->back()->with('error', $plans->limitMessage($family, 'credit_cards'));
+            }
+
             $usdRate = Setting::getUsdRate();
             $validated['limit_amount_usd'] = round($validated['limit_amount'] / $usdRate, 2);
             CreditCard::create($validated);

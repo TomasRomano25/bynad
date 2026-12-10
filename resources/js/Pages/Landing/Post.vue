@@ -6,7 +6,12 @@ defineProps({ post: Object });
 </script>
 
 <template>
-    <Head :title="`${post.title} - Bynad Finance`" />
+    <Head :title="`${post.title} - Bynad`">
+        <meta name="description" :content="post.excerpt || post.title" head-key="description" />
+        <meta property="og:type" content="article" head-key="ogtype" />
+        <meta property="og:title" :content="post.title" head-key="ogtitle" />
+        <meta property="og:description" :content="post.excerpt || post.title" head-key="ogdesc" />
+    </Head>
     <LandingLayout>
         <section class="pt-36 pb-24">
             <div class="max-w-4xl mx-auto px-6">

@@ -252,6 +252,19 @@ abstract class Tools
         ];
     }
 
+    /**
+     * Los topes del plan valen igual por chat que por la web: si no, el MCP
+     * seria una puerta para saltearlos.
+     */
+    protected function assertPlanAllows(string $what): void
+    {
+        $plans = app(\App\Services\PlanService::class);
+
+        if (! $plans->canAdd($this->ctx->family, $what)) {
+            throw new ToolError($plans->limitMessage($this->ctx->family, $what));
+        }
+    }
+
     protected function money(float $amount): string
     {
         return number_format($amount, 2, ',', '.');

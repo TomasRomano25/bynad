@@ -17,7 +17,7 @@ const props = defineProps({
     budgets: Array,
     accounts: Array,
     familyUsers: Array,
-    familyCode: Number,
+    familyCode: String,
     filters: Object,
     usdRate: Number,
 });
@@ -63,6 +63,12 @@ const savePassword = () => {
 
 // Family code copy
 const codeCopied = ref(false);
+const rotateCode = () => {
+    if (confirm('Se genera un codigo nuevo y el anterior deja de servir. Los que ya son miembros siguen adentro. Seguro?')) {
+        router.post(route('family.rotate-code'), {}, { preserveScroll: true });
+    }
+};
+
 const copyCode = () => {
     navigator.clipboard.writeText(String(props.familyCode));
     codeCopied.value = true;
@@ -168,8 +174,9 @@ onMounted(() => {
                 <div class="lg:col-span-3 bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-100 rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                         <p class="text-xs font-semibold text-indigo-400 uppercase tracking-wider mb-1">Codigo de familia</p>
-                        <p class="text-4xl font-black text-indigo-700 tracking-widest">{{ familyCode ?? '—' }}</p>
+                        <p class="text-3xl font-black text-indigo-700 tracking-widest break-all">{{ familyCode ?? '—' }}</p>
                         <p class="text-sm text-gray-500 mt-1">Compartí este código con tu pareja o familia para que se unan a tu cuenta.</p>
+                        <p class="text-xs text-gray-400 mt-1">Quien tenga el código ve todos los movimientos de la familia. Si se te escapó, cambialo.</p>
                     </div>
                     <button @click="copyCode"
                         :class="['flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all', codeCopied ? 'bg-green-500 text-white' : 'bg-indigo-600 text-white hover:bg-indigo-700']">
@@ -178,6 +185,14 @@ onMounted(() => {
                             <path v-else stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
                         </svg>
                         {{ codeCopied ? 'Copiado!' : 'Copiar codigo' }}
+                    </button>
+                    <button @click="rotateCode"
+                        class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-50 transition-all"
+                        title="Genera un codigo nuevo. El anterior deja de servir.">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M20 9A8 8 0 006.3 5.3M4 15a8 8 0 0013.7 3.7"/>
+                        </svg>
+                        Cambiar codigo
                     </button>
                 </div>
 

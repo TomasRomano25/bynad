@@ -46,18 +46,35 @@ class RegisteredUserController extends Controller
             'password.confirmed' => 'Las contraseñas no coinciden.',
         ]);
 
+        $joining = null;
+
+        if ($request->filled('family_code')) {
+            $joining = Family::findByInviteCode($request->family_code);
+
+            if (! $joining) {
+                throw ValidationException::withMessages([
+                    'family_code' => 'Ese codigo de familia no existe. Pedile a quien te invito que te lo reenvie.',
+                ]);
+            }
+
+            if (! app(\App\Services\PlanService::class)->canAdd($joining, 'members')) {
+                throw ValidationException::withMessages([
+                    'family_code' => 'Esa familia llego al tope de personas de su plan. Quien la administra puede pasarla a premium.',
+                ]);
+            }
+        }
+
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
         ]);
 
-        // Join existing family or create new one
-        if ($request->family_code) {
-            $family = Family::find($request->family_code);
-            if ($family) {
-                $family->users()->attach($user->id, ['role' => 'member']);
-            }
+        // Unirse a una familia existente solo con su codigo de invitacion.
+        // Antes alcanzaba con el id (un entero secuencial), asi que se podia
+        // entrar a una familia ajena adivinando el numero.
+        if ($joining) {
+            $joining->users()->attach($user->id, ['role' => 'member']);
         }
 
         if (!$user->families()->exists()) {

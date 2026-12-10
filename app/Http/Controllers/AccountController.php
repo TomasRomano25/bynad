@@ -12,6 +12,7 @@ use App\Models\Setting;
 use App\Models\SupermarketPurchase;
 use App\Models\VariableExpense;
 use App\Services\FinanceService;
+use App\Services\PlanService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -308,6 +309,15 @@ class AccountController extends Controller
         ]);
 
         try {
+            // El plan gratis tiene un tope de accounts. Nunca esconde lo ya
+            // cargado: solo frena agregar mas.
+            $plans = app(PlanService::class);
+            $family = $request->user()->families()->first();
+
+            if (! $plans->canAdd($family, 'accounts')) {
+                return redirect()->back()->with('error', $plans->limitMessage($family, 'accounts'));
+            }
+
             $usdRate = Setting::getUsdRate();
             $validated['balance_usd'] = $validated['currency'] === 'USD'
                 ? $validated['balance']

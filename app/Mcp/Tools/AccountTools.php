@@ -171,6 +171,8 @@ class AccountTools extends Tools
 
     private function create(array $args): array
     {
+        $this->assertPlanAllows('accounts');
+
         $currency = $this->currency($args);
         $balance = isset($args['balance']) ? $this->amount($args, 'balance') : 0.0;
 

@@ -4,6 +4,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Google: Analytics y Search Console
+    |--------------------------------------------------------------------------
+    |
+    | analytics_id: el identificador de medicion de GA4, con forma G-XXXXXXX.
+    | site_verification: el token del meta tag que pide Search Console para
+    | confirmar que el dominio es tuyo. Sin estos valores no se carga nada.
+    |
+    */
+
+    'google' => [
+        'analytics_id' => env('GOOGLE_ANALYTICS_ID'),
+        'site_verification' => env('GOOGLE_SITE_VERIFICATION'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Third Party Services
     |--------------------------------------------------------------------------
     |

@@ -96,6 +96,8 @@ class BudgetTools extends Tools
 
     private function create(array $args): array
     {
+        $this->assertPlanAllows('budgets');
+
         $amount = $this->amount($args);
 
         $budget = Budget::create([

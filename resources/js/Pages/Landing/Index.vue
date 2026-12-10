@@ -1,4 +1,19 @@
 <script setup>
+// Lo que Google usa para entender que es Bynad y mostrarlo mejor en los
+// resultados. Se escribe una sola vez y vive con la pagina.
+const structuredData = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Bynad',
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web',
+    url: 'https://bynadfinance.com',
+    inLanguage: 'es-AR',
+    description: 'App de finanzas familiares para llevar gastos, ingresos, tarjetas y ahorros en pesos y dólares, con objetivos y reportes.',
+    offers: [
+        { '@type': 'Offer', name: 'Gratis', price: '0', priceCurrency: 'ARS' },
+    ],
+});
 import LandingLayout from '@/Layouts/LandingLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref, onMounted } from 'vue';
@@ -83,7 +98,12 @@ const steps = [
 </script>
 
 <template>
-    <Head title="Bynad Finance - Finanzas familiares inteligentes" />
+    <Head title="Bynad - Finanzas familiares en pesos y dólares">
+        <meta name="description" content="Llevá las cuentas de tu casa en un solo lugar: gastos, ingresos, tarjetas y ahorros en pesos y dólares. Compartilo con tu pareja, ponete objetivos y mirá en qué se te va la plata. Gratis para empezar." head-key="description" />
+        <meta property="og:title" content="Bynad - Finanzas familiares en pesos y dólares" head-key="ogtitle" />
+        <meta property="og:description" content="Gastos, ingresos, tarjetas y ahorros de toda la familia en un solo lugar. Gratis para empezar." head-key="ogdesc" />
+        <component :is="'script'" type="application/ld+json">{{ structuredData }}</component>
+    </Head>
     <LandingLayout>
 
         <!-- ═══ HERO ═══ -->

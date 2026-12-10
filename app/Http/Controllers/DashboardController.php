@@ -192,7 +192,7 @@ class DashboardController extends Controller
             'budgets'            => $budgets,
             'accounts'           => $accountsForDashboard,
             'familyUsers'        => $familyUsers->map(fn($u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'avatar' => $u->avatar]),
-            'familyCode'         => $family?->id,
+            'familyCode'         => $family?->invite_code,
             'filters'            => ['month' => (int) $month, 'year' => (int) $year, 'filter_user' => $filterUser],
             'usdRate'            => $usdRate,
         ]);

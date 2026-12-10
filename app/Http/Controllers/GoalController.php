@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Goal;
 use App\Models\GoalMilestone;
 use App\Services\GoalProgressService;
+use App\Services\PlanService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -70,6 +71,12 @@ class GoalController extends Controller
 
             if (! $family) {
                 return redirect()->back()->with('error', 'No perteneces a ninguna familia todavia.');
+            }
+
+            $plans = app(PlanService::class);
+
+            if (! $plans->canAdd($family, 'goals')) {
+                return redirect()->back()->with('error', $plans->limitMessage($family, 'goals'));
             }
 
             DB::transaction(function () use ($validated, $request, $family) {

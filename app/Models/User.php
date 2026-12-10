@@ -6,10 +6,11 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     use HasFactory, Notifiable;
 
@@ -34,6 +35,32 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_admin' => 'boolean',
         ];
+    }
+
+    /**
+     * Pedir confirmacion de email se puede apagar por configuracion.
+     *
+     * Mientras no haya SMTP andando, exigirla dejaria a todo el mundo afuera:
+     * con la opcion en false la cuenta queda usable igual, y cuando el correo
+     * funcione se activa sin tocar codigo.
+     */
+    public function hasVerifiedEmail(): bool
+    {
+        if (! config('auth.require_email_verification')) {
+            return true;
+        }
+
+        return ! is_null($this->email_verified_at);
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new \App\Notifications\VerificarEmail);
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \App\Notifications\RestablecerPassword($token));
     }
 
     public function families(): BelongsToMany

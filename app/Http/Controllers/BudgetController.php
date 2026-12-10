@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Budget;
 use App\Models\Setting;
+use App\Services\PlanService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -26,6 +27,15 @@ class BudgetController extends Controller
         ]);
 
         try {
+            // El plan gratis tiene un tope de budgets. Nunca esconde lo ya
+            // cargado: solo frena agregar mas.
+            $plans = app(PlanService::class);
+            $family = $request->user()->families()->first();
+
+            if (! $plans->canAdd($family, 'budgets')) {
+                return redirect()->back()->with('error', $plans->limitMessage($family, 'budgets'));
+            }
+
             $usdRate = Setting::getUsdRate();
             $validated['user_id'] = $request->user()->id;
             $validated['amount_usd'] = round($validated['amount'] / $usdRate, 2);

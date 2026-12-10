@@ -6,7 +6,9 @@ defineProps({ posts: Object });
 </script>
 
 <template>
-    <Head title="Blog - Bynad Finance" />
+    <Head title="Notas sobre plata y finanzas de casa - Bynad">
+        <meta name="description" content="Notas sobre cómo ordenar la plata de tu casa: ahorro en dólares, presupuestos, tarjetas y gastos en la Argentina." head-key="description" />
+    </Head>
     <LandingLayout>
         <section class="pt-36 pb-24">
             <div class="max-w-7xl mx-auto px-6">

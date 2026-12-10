@@ -248,6 +248,8 @@ class GoalTools extends Tools
 
     private function create(array $args): array
     {
+        $this->assertPlanAllows('goals');
+
         $currency = $this->currency($args);
         $metric = $args['metric'] ?? 'saldo_cuentas';
 

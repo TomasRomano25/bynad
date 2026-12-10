@@ -21,6 +21,9 @@ use Inertia\Inertia;
 // Landing pública
 Route::get('/', [LandingController::class, 'index'])->name('landing');
 Route::get('/blog', [LandingController::class, 'blog'])->name('blog');
+Route::get('/precios', [\App\Http\Controllers\PlanController::class, 'index'])->name('plans');
+Route::get('/sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [\App\Http\Controllers\SitemapController::class, 'robots'])->name('robots');
 Route::get('/blog/{post:slug}', [LandingController::class, 'post'])->name('blog.post');
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -36,6 +39,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Family
     Route::post('/family', [FamilyController::class, 'store'])->name('family.store');
     Route::post('/family/join', [FamilyController::class, 'join'])->name('family.join');
+    Route::post('/family/rotate-code', [FamilyController::class, 'rotateCode'])->name('family.rotate-code');
 
     // Accounts
     Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');

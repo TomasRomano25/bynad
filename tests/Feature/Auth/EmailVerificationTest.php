@@ -13,6 +13,16 @@ class EmailVerificationTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // La confirmacion de email se puede apagar por configuracion (queda
+        // apagada mientras el envio de correo no este probado). Estos tests
+        // cubren el flujo, asi que la encienden.
+        config(['auth.require_email_verification' => true]);
+    }
+
     public function test_email_verification_screen_can_be_rendered(): void
     {
         $user = User::factory()->unverified()->create();

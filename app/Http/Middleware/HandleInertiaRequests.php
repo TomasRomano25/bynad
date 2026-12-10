@@ -44,6 +44,9 @@ class HandleInertiaRequests extends Middleware
             ],
             'usdRate' => fn () => $user ? $user->usdRate() : 1200,
             'menuItems' => fn () => MenuItem::where('is_active', true)->orderBy('position')->get(),
+            'plan' => fn () => $user
+                ? app(\App\Services\PlanService::class)->summary($user->families()->first())
+                : null,
         ];
     }
 }

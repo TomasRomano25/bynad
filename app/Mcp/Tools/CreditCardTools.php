@@ -238,6 +238,8 @@ class CreditCardTools extends Tools
 
     private function create(array $args): array
     {
+        $this->assertPlanAllows('credit_cards');
+
         $limit = isset($args['limit_amount']) ? $this->amount($args, 'limit_amount') : 0.0;
 
         $card = CreditCard::create([

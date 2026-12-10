@@ -6,6 +6,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Confirmacion de email
+    |--------------------------------------------------------------------------
+    |
+    | Con esto en true, una cuenta nueva no entra hasta confirmar su email.
+    | Dejarlo en false mientras el envio de correo no este probado: si no, los
+    | registros quedan bloqueados sin forma de desbloquearse.
+    |
+    */
+
+    'require_email_verification' => (bool) env('REQUIRE_EMAIL_VERIFICATION', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Authentication Defaults
     |--------------------------------------------------------------------------
     |
