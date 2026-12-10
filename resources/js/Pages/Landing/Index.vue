@@ -1,4 +1,5 @@
 <script setup>
+import Hero3D from '@/Components/Landing/Hero3D.vue';
 // Lo que Google usa para entender que es Bynad y mostrarlo mejor en los
 // resultados. Se escribe una sola vez y vive con la pagina.
 const structuredData = JSON.stringify({
@@ -148,48 +149,21 @@ const steps = [
                         </a>
                     </div>
 
-                    <div class="flex items-center gap-6 pt-2">
-                        <div class="flex -space-x-2">
-                            <div v-for="c in ['#3b82f6','#8b5cf6','#10b981','#f59e0b']" :key="c" :style="{background: c}" class="w-9 h-9 rounded-full border-2 border-[#050d1f] flex items-center justify-center text-xs font-bold text-white">{{ c[1].toUpperCase() }}</div>
-                        </div>
-                        <p class="text-sm text-gray-400"><span class="text-white font-semibold">+500 familias</span> ya organizan sus finanzas</p>
+                    <div class="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-sm text-gray-400">
+                        <span class="inline-flex items-center gap-2">
+                            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            Gratis para empezar, sin tarjeta
+                        </span>
+                        <span class="inline-flex items-center gap-2">
+                            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            Pesos y dolares
+                        </span>
+                        <Link :href="route('plans')" class="text-blue-400 hover:text-blue-300 underline decoration-blue-400/40">Ver planes</Link>
                     </div>
                 </div>
 
-                <!-- Dashboard preview -->
-                <div class="relative hidden lg:block">
-                    <div class="absolute -inset-4 bg-gradient-to-r from-blue-500/20 to-cyan-500/20 rounded-3xl blur-2xl"></div>
-                    <div class="relative bg-[#0d1929] border border-white/10 rounded-2xl p-6 shadow-2xl">
-                        <!-- Fake header -->
-                        <div class="flex items-center gap-2 mb-5">
-                            <div class="w-3 h-3 rounded-full bg-rose-500"></div>
-                            <div class="w-3 h-3 rounded-full bg-amber-500"></div>
-                            <div class="w-3 h-3 rounded-full bg-emerald-500"></div>
-                            <div class="flex-1 mx-4 h-5 bg-white/5 rounded-full"></div>
-                        </div>
-                        <!-- Fake stat cards -->
-                        <div class="grid grid-cols-2 gap-3 mb-4">
-                            <div v-for="(s, i) in [['Ingresos', '$485,000', 'emerald'],['Gastos', '$312,400', 'rose'],['Patrimonio', '$1.2M', 'blue'],['Ahorro', '$172,600', 'violet']]" :key="i"
-                                class="bg-[#111d33] rounded-xl p-4 border border-white/5">
-                                <p class="text-xs text-gray-500 mb-1">{{ s[0] }}</p>
-                                <p class="font-bold text-white">{{ s[1] }}</p>
-                                <div class="mt-2 h-1 rounded-full bg-white/5">
-                                    <div :class="`bg-${s[2]}-500 h-1 rounded-full`" :style="`width: ${[72,48,90,36][i]}%`"></div>
-                                </div>
-                            </div>
-                        </div>
-                        <!-- Fake chart bars -->
-                        <div class="bg-[#111d33] rounded-xl p-4 border border-white/5">
-                            <p class="text-xs text-gray-500 mb-3">Evolucion mensual</p>
-                            <div class="flex items-end gap-2 h-20">
-                                <div v-for="(h, i) in [40,65,45,80,55,90,70,85,60,75,88,95]" :key="i"
-                                    class="flex-1 bg-gradient-to-t from-blue-600 to-cyan-500 rounded-t-sm opacity-80 hover:opacity-100 transition-opacity"
-                                    :style="`height: ${h}%`">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <!-- Escena 3D: la tarjeta, las monedas y el grafico que crece -->
+                <Hero3D />
             </div>
         </section>
 

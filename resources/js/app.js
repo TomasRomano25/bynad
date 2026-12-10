@@ -9,7 +9,9 @@ import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 createInertiaApp({
-    title: (title) => `${title} - ${appName}`,
+    // Varias paginas ya traen la marca en su titulo; agregarla de nuevo deja
+    // cosas como "Bynad - ... - Bynad Finance", que ademas Google recorta.
+    title: (title) => (!title || title.includes('Bynad') ? (title || appName) : `${title} - ${appName}`),
     resolve: (name) =>
         resolvePageComponent(
             `./Pages/${name}.vue`,
