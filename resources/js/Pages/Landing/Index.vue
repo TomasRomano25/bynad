@@ -17,40 +17,10 @@ const structuredData = JSON.stringify({
 });
 import LandingLayout from '@/Layouts/LandingLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
-import { ref, onMounted } from 'vue';
+import { ref } from 'vue';
 
 defineProps({ posts: Array });
 
-// Animated counters
-const counts = ref({ families: 0, expenses: 0, savings: 0 });
-const targets = { families: 500, expenses: 50000, savings: 98 };
-
-onMounted(() => {
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                animateCounters();
-                observer.disconnect();
-            }
-        });
-    });
-    const el = document.getElementById('stats-section');
-    if (el) observer.observe(el);
-});
-
-function animateCounters() {
-    Object.keys(targets).forEach(key => {
-        const target = targets[key];
-        const duration = 2000;
-        const step = target / (duration / 16);
-        let current = 0;
-        const timer = setInterval(() => {
-            current = Math.min(current + step, target);
-            counts.value[key] = Math.floor(current);
-            if (current >= target) clearInterval(timer);
-        }, 16);
-    });
-}
 
 const features = [
     {
@@ -167,21 +137,21 @@ const steps = [
             </div>
         </section>
 
-        <!-- ═══ STATS ═══ -->
+        <!-- ═══ QUE LA HACE DISTINTA ═══ -->
         <section id="stats-section" class="py-20 border-y border-white/5 bg-[#080f1e]">
             <div class="max-w-7xl mx-auto px-6">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-10 text-center">
                     <div class="space-y-2">
-                        <p class="text-5xl font-extrabold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">+{{ counts.families }}</p>
-                        <p class="text-gray-400">Familias organizadas</p>
+                        <p class="text-3xl sm:text-4xl font-extrabold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">Pesos y dolares</p>
+                        <p class="text-gray-400">Cada monto en la moneda en que lo pagaste, y el equivalente con tu cotizacion</p>
                     </div>
                     <div class="space-y-2">
-                        <p class="text-5xl font-extrabold bg-gradient-to-r from-violet-400 to-purple-400 bg-clip-text text-transparent">+{{ counts.expenses.toLocaleString() }}</p>
-                        <p class="text-gray-400">Transacciones registradas</p>
+                        <p class="text-3xl sm:text-4xl font-extrabold bg-gradient-to-r from-violet-400 to-purple-400 bg-clip-text text-transparent">De a dos</p>
+                        <p class="text-gray-400">Tu pareja entra con su propia cuenta y ven los mismos numeros</p>
                     </div>
                     <div class="space-y-2">
-                        <p class="text-5xl font-extrabold bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">{{ counts.savings }}%</p>
-                        <p class="text-gray-400">De usuarios satisfechos</p>
+                        <p class="text-3xl sm:text-4xl font-extrabold bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">Cargalo hablando</p>
+                        <p class="text-gray-400">Dictale los gastos por chat desde el celular y que se anoten solos</p>
                     </div>
                 </div>
             </div>
